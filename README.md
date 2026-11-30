@@ -226,6 +226,58 @@ Replace `v0.5.0` with whatever your first real release tag is. Because
 `v0.0.0` is a synthetic baseline with no real content, it will not appear
 as a meaningful release in your history.
 
+### Previewing the changelog before a release
+
+To see what the changelog for the next release will look like, generate it for the current state of the
+repository (`HEAD`) without releasing anything. The changelog entries come from the milestone, so the preview
+is only as accurate as the milestone you give it. Use the milestone for the upcoming release.
+
+```bash
+.generate-kiwi-changelog \
+  --repository kiwiproject/kiwi \
+  --previous-rev v4.2.0 \
+  --revision HEAD \
+  --milestone 4.3.0 \
+  --use-tag-date-for-release=false \
+  --add-v-prefix-to-revisions=false \
+  --no-close-milestone
+```
+
+The output goes to the console (the default), and nothing is written to GitHub. Do not add `--output-type github`,
+`--close-milestone`, or `--create-next-milestone` when previewing.
+
+The last three options only matter if your configuration file enables them, but it is safest to always include them:
+
+- `--use-tag-date-for-release=false` is needed because `HEAD` is not an annotated tag, so there is no tag date.
+- `--add-v-prefix-to-revisions=false` is needed because otherwise `HEAD` becomes `vHEAD`.
+- `--no-close-milestone` ensures the milestone is not closed if your configuration file sets `closeMilestone: true`.
+
+Because `--add-v-prefix-to-revisions=false` turns off automatic prefixing, `--previous-rev` must be the exact name of
+the tag, including the `v` prefix (`v4.2.0`, not `4.2.0`). Without the prefix, GitHub returns a 404 when comparing
+the revisions. To find the latest release tag, use `gh release list --limit 1` or look at the repository's releases page.
+
+If you do this often, a shell function saves typing. Add it to `.bashrc`, `.zshrc`, etc. (it is a function, not an alias,
+because it takes arguments). Use the name of your installed script if you changed it from the default:
+
+```bash
+kiwi-changelog-preview() {
+  # Usage: kiwi-changelog-preview <org/repo> <previous-release-tag> <milestone> [more options]
+  local repo="$1" previous_tag="$2" milestone="$3"
+  shift 3
+  .generate-kiwi-changelog \
+    --repository "$repo" \
+    --previous-rev "$previous_tag" \
+    --revision HEAD \
+    --milestone "$milestone" \
+    --use-tag-date-for-release=false \
+    --add-v-prefix-to-revisions=false \
+    --no-close-milestone \
+    "$@"
+}
+```
+
+Then, for example: `kiwi-changelog-preview kiwiproject/kiwi v4.2.0 4.3.0`
+
 ## Command line arguments
 
 Here is a sample argument list that generates a changelog for the [kiwi](https://github.com/kiwiproject/kiwi)
