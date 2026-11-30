@@ -71,6 +71,17 @@ If you want to install to a custom location and/or change the script name, you c
 
 This will install in the `/data/tools/kiwi-changelog` directory, creating it is necessary, and the script is named `gkc`.
 
+To install unreleased changes for local testing, use the `-l` flag. This builds and installs the current working tree
+(including any uncommitted changes) instead of cloning and building the latest release:
+
+```shell
+./etc/install/install.sh -l
+./etc/install/install.sh -l -d /data/tools/kiwi-changelog -n gkc
+```
+
+The `-l` flag requires running the script from a clone of the repository, so it cannot be used with the `curl`-based
+installation, and it cannot be combined with `-u`. The installed version is the one in the POM, e.g., `1.6.0-SNAPSHOT`.
+
 You can also _uninstall_ using the `-u` flag. You will be prompted for confirmation, which lets you review the script directory and name are correct.
 
 ### Building and running the shaded JAR
