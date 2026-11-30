@@ -35,8 +35,8 @@ class GitHubSearchManager(
         //
         // ref: https://docs.github.com/en/rest/search/search?apiVersion=2022-11-28#search-issues-and-pull-requests
 
-        accumulateByType("issue", milestoneTitle, allIssuesAndPulls, totalCount)
-        accumulateByType("pull-request", milestoneTitle, allIssuesAndPulls, totalCount)
+        accumulateByType(IssueType.ISSUE, milestoneTitle, allIssuesAndPulls, totalCount)
+        accumulateByType(IssueType.PULL_REQUEST, milestoneTitle, allIssuesAndPulls, totalCount)
 
         checkExpectedNumberOfIssues(allIssuesAndPulls.size, totalCount.get())
 
@@ -44,7 +44,7 @@ class GitHubSearchManager(
     }
 
     private fun accumulateByType(
-        type: String,
+        type: IssueType,
         milestoneTitle: String,
         allIssues: MutableList<GitHubIssue>,
         totalCount: AtomicInteger
@@ -56,7 +56,7 @@ class GitHubSearchManager(
 
             if (page == 1) {
                 val count = responseContent["total_count"] as Int
-                LOG.debug { "Search for ${type}s in milestone '$milestoneTitle' found $count total" }
+                LOG.debug { "Search for ${type.searchQualifier}s in milestone '$milestoneTitle' found $count total" }
                 totalCount.addAndGet(count)
             }
 
@@ -73,7 +73,12 @@ class GitHubSearchManager(
                 val userHtmlUrl = userMap.getString("html_url")
                 val user = GitHubUser(login, login, userHtmlUrl)
 
-                GitHubIssue(title, number, htmlUrl, labelNames, user, createdAt)
+                val dependencyUpdates = when (type) {
+                    IssueType.PULL_REQUEST -> tryParseUpdatesIfGrouped(title, number, item)
+                    IssueType.ISSUE -> emptyList()
+                }
+
+                GitHubIssue(type, title, number, htmlUrl, labelNames, user, createdAt, dependencyUpdates)
             }
 
             allIssues.addAll(issues)
@@ -85,8 +90,8 @@ class GitHubSearchManager(
         check(numIssues == totalCount) { "Expected $totalCount issues but have $numIssues" }
     }
 
-    private fun createSearchUrl(milestoneTitle: String, type: String): String =
-        "${repoConfig.apiUrl}/search/issues?q=repo:${repoConfig.repository}+milestone:${milestoneTitle}+is:${type}&per_page=100&page=1"
+    private fun createSearchUrl(milestoneTitle: String, type: IssueType): String =
+        "${repoConfig.apiUrl}/search/issues?q=repo:${repoConfig.repository}+milestone:${milestoneTitle}+is:${type.searchQualifier}&per_page=100&page=1"
 
     private fun getLabels(item: Map<String, Any>): List<String> {
         val labels = item.getListOfMaps("labels")
@@ -193,13 +198,24 @@ class GitHubSearchManager(
     internal fun getTagObjectUrl(objectData: Map<String, Any>): String = objectData.getString("url")
 }
 
+/**
+ * The kinds of items returned by the GitHub search API, with the value used in the "is:" search qualifier.
+ */
+enum class IssueType(val searchQualifier: String) {
+    ISSUE("issue"),
+    PULL_REQUEST("pull-request")
+}
+
 data class GitHubIssue(
+    val type: IssueType,
     val title: String,
     val number: Int,
     val htmlUrl: String,
     val labels: List<String>,
     val user: GitHubUser?,
-    val createdAt: ZonedDateTime
+    val createdAt: ZonedDateTime,
+    /** Populated only for grouped Dependabot pull requests; otherwise empty. */
+    val dependencyUpdates: List<DependencyUpdate> = emptyList()
 )
 
 data class GitHubUser(
@@ -213,5 +229,59 @@ data class GitHubUser(
     }
 }
 
+data class DependencyUpdate(val prefix: String, val groupAndArtifact: String, val from: String, val to: String) {
+    /** A single-dependency title, e.g. "chore(deps): bump g:a from 1.0.0 to 1.1.0" */
+    fun title() = "$prefix: bump $groupAndArtifact from $from to $to"
+}
+
 data class GitHubTag(val name: String,
                      val createdAt: ZonedDateTime)
+
+@VisibleForTesting
+internal fun tryParseUpdatesIfGrouped(
+    title: String,
+    number: Int,
+    item: Map<String, Any>
+): List<DependencyUpdate> = try {
+    parseUpdatesIfGrouped(title, number, item["body"] as? String)
+} catch (e: Exception) {
+    LOG.warn(e) { "Unable to expand updates for PR #$number; using original PR" }
+    emptyList()
+}
+
+@VisibleForTesting
+internal fun parseUpdatesIfGrouped(title: String, number: Int, body: String?): List<DependencyUpdate> {
+    if (body.isNullOrBlank()) return emptyList()
+
+    val pr = parseGroupedTitle(title) ?: return emptyList()
+    val updates = parseUpdates(body, pr.prefix)
+    if (updates.size != pr.updateCount) {
+        LOG.warn { "Expected ${pr.updateCount} updates in '${pr.groupName}' (#$number) but parsed ${updates.size}" }
+        return emptyList()
+    }
+    return updates
+}
+
+private data class GroupedPr(val prefix: String, val groupName: String, val updateCount: Int)
+
+private val GROUP_TITLE_REGEX = Regex(
+    """^(?<prefix>\S+): bump the (?<group>\S+) group (?:across \d+ director(?:y|ies) )?with (?<count>\d+) updates?$"""
+)
+
+private fun parseGroupedTitle(title: String): GroupedPr? =
+    GROUP_TITLE_REGEX.matchEntire(title)?.let { m ->
+        GroupedPr(
+            prefix = m.groups["prefix"]!!.value,
+            groupName = m.groups["group"]!!.value,
+            updateCount = m.groups["count"]!!.value.toInt(),
+        )
+    }
+
+private val UPDATES_REGEX = Regex("""^Updates `([^`]+)` from (\S+) to (\S+)""", RegexOption.MULTILINE)
+
+private fun parseUpdates(prBody: String, prefix: String): List<DependencyUpdate> =
+    UPDATES_REGEX.findAll(prBody)
+        .map { it.destructured }
+        .map { (ga, from, to) -> DependencyUpdate(prefix, ga, from, to) }
+        .toList()
+

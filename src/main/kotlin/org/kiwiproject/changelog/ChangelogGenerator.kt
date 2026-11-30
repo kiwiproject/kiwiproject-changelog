@@ -27,7 +27,7 @@ class ChangelogGenerator(
 
         val categoryFinder = GitHubCategoryFinder(changeLogConfig.categoryConfig)
         val issues = searchManager.findIssuesByMilestone(repoConfig.milestone())
-        val changes = issues.map { issue ->
+        val changes = issues.flatMap { issue ->
             val category = categoryFinder.findCategory(issue.labels)
             GitHubChange.from(issue, category)
         }
