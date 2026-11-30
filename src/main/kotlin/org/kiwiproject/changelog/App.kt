@@ -247,7 +247,9 @@ class App : Runnable {
 
     @Option(
         names = ["--add-milestone-link"],
-        description = ["When set, appends a link to the closed milestone issues at the end of the generated changelog."]
+        negatable = true,
+        description = ["When set, appends a link to the closed milestone issues at the end of the generated changelog.",
+            "Use --no-add-milestone-link to override an addMilestoneLink: true setting in the configuration file."]
     )
     var addMilestoneLink: Boolean? = null
 
