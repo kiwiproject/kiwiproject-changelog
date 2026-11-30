@@ -22,6 +22,7 @@ import org.kiwiproject.changelog.github.GitHubSearchManager
 import org.kiwiproject.changelog.github.GitHubSearchManager.CommitAuthorsResult
 import org.kiwiproject.changelog.github.GitHubTag
 import org.kiwiproject.changelog.github.GitHubUser
+import org.kiwiproject.changelog.github.IssueType
 import org.kiwiproject.changelog.junit.StdIoExtension
 import org.kiwiproject.test.junit.jupiter.ClearBoxTest
 import org.kiwiproject.test.util.Fixtures
@@ -211,6 +212,7 @@ class ChangelogGeneratorTest {
 
             val issues = listOf(
                 GitHubIssue(
+                    IssueType.ISSUE,
                     "Add method foobar in BazUtils",
                     142,
                     "https://fake-github.com/fakeorg/fakerepo/issues/142",
@@ -219,6 +221,7 @@ class ChangelogGeneratorTest {
                     releaseDateTime.minusDays(2)
                 ),
                 GitHubIssue(
+                    IssueType.PULL_REQUEST,
                     "Bump acme-utils from 4.1.0 to 4.2.0",
                     139,
                     "https://fake-github.com/fakeorg/fakerepo/pull/139",
@@ -227,6 +230,7 @@ class ChangelogGeneratorTest {
                     releaseDateTime.minusDays(4)
                 ),
                 GitHubIssue(
+                    IssueType.ISSUE,
                     "Fix the stack overflow in BarFoo",
                     137,
                     "https://fake-github.com/fakeorg/fakerepo/issue/137",
@@ -235,6 +239,7 @@ class ChangelogGeneratorTest {
                     releaseDateTime.minusDays(5)
                 ),
                 GitHubIssue(
+                    IssueType.ISSUE,
                     "Add BarFilter to prevent queue saturation",
                     101,
                     "https://fake-github.com/fakeorg/fakerepo/issue/101",

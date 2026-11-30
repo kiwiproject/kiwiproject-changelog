@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.kiwiproject.changelog.MockWebServerExtension
 import org.kiwiproject.changelog.config.RepoConfig
 import org.kiwiproject.changelog.extension.addGitHubRateLimitHeaders
@@ -22,7 +24,7 @@ import org.kiwiproject.changelog.extension.assertNoMoreRequests
 import org.kiwiproject.changelog.extension.takeRequestWith1SecTimeout
 import org.kiwiproject.changelog.extension.urlWithoutTrailingSlashAsString
 import org.kiwiproject.test.junit.jupiter.ClearBoxTest
-import org.kiwiproject.test.util.Fixtures
+import org.kiwiproject.test.util.Fixtures.fixture
 import org.mockito.ArgumentMatchers.anyMap
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.spy
@@ -64,7 +66,7 @@ class GitHubSearchManagerTest {
             server.enqueue(
                 MockResponse()
                     .setResponseCode(200)
-                    .setBody(getIssueSearchResponseJson())
+                    .setBody(fixture("github-search-issues-for-milestone.json"))
                     .addJsonContentTypeHeader()
                     .addGitHubRateLimitHeaders()
             )
@@ -72,7 +74,7 @@ class GitHubSearchManagerTest {
             server.enqueue(
                 MockResponse()
                     .setResponseCode(200)
-                    .setBody(getPullRequestSearchResponseJson())
+                    .setBody(fixture("github-search-pull-requests-for-milestone.json"))
                     .addJsonContentTypeHeader()
                     .addGitHubRateLimitHeaders()
             )
@@ -127,11 +129,89 @@ class GitHubSearchManagerTest {
             server.assertNoMoreRequests()
         }
 
-        private fun getIssueSearchResponseJson(): String =
-            Fixtures.fixture("github-search-issues-for-milestone.json")
+        @Test
+        fun shouldFindIssuesAndPullRequestsForTheMilestone_whenHasGroupedDependabotPullRequests() {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(fixture("github-search-issues-for-milestone-dependabot-grouped.json"))
+                    .addJsonContentTypeHeader()
+                    .addGitHubRateLimitHeaders()
+            )
 
-        private fun getPullRequestSearchResponseJson(): String =
-            Fixtures.fixture("github-search-pull-requests-for-milestone.json")
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(fixture("github-search-pull-requests-for-milestone-dependabot-grouped.json"))
+                    .addJsonContentTypeHeader()
+                    .addGitHubRateLimitHeaders()
+            )
+
+            val issues = searchManager.findIssuesByMilestone("3.3.6")
+
+            assertThat(issues.size).isEqualTo(5)
+
+            assertAll(
+                {
+                    assertThat(issues)
+                        .extracting("type", "title", "number")
+                        .containsExactly(
+                            tuple(
+                                IssueType.ISSUE,
+                                "chore(deps): bump org.kiwiproject:kiwi-parent from 3.0.45 to 3.0.46",
+                                1571
+                            ),
+                            tuple(
+                                IssueType.PULL_REQUEST,
+                                "chore(deps): bump error-prone-annotations, jackson3, okhttp, spring",
+                                1570
+                            ),
+                            tuple(
+                                IssueType.PULL_REQUEST,
+                                "chore(deps): bump the prod-deps group with 3 updates",
+                                1569
+                            ),
+                            tuple(
+                                IssueType.PULL_REQUEST,
+                                "chore(deps): bump the prod-deps group with 7 updates",
+                                1568
+                            ),
+                            tuple(
+                                IssueType.PULL_REQUEST,
+                                "chore(deps): bump org.codehaus.woodstox:stax2-api from 4.3.1 to 4.3.2 in the prod-deps group",
+                                1567
+                            )
+                        )
+                },
+                { assertThat(issues[0].dependencyUpdates).hasSize(0) },
+                { assertThat(issues[1].dependencyUpdates).hasSize(0) },
+                { assertThat(issues[2].dependencyUpdates).hasSize(3) },
+                { assertThat(issues[3].dependencyUpdates).hasSize(7) },
+                { assertThat(issues[4].dependencyUpdates).hasSize(0) },
+            )
+
+            val issueRequest = server.takeRequestWith1SecTimeout()
+            assertAll(
+                { assertThat(issueRequest.method).isEqualTo("GET") },
+                {
+                    assertThat(issueRequest.path).isEqualTo(
+                        "/search/issues?q=repo:kiwiproject/kiwiproject-changelog+milestone:3.3.6+is:issue&per_page=100&page=1"
+                    )
+                }
+            )
+
+            val pullRequestsRequest = server.takeRequestWith1SecTimeout()
+            assertAll(
+                { assertThat(pullRequestsRequest.method).isEqualTo("GET") },
+                {
+                    assertThat(pullRequestsRequest.path).isEqualTo(
+                        "/search/issues?q=repo:kiwiproject/kiwiproject-changelog+milestone:3.3.6+is:pull-request&per_page=100&page=1"
+                    )
+                }
+            )
+
+            server.assertNoMoreRequests()
+        }
 
         @Test
         fun shouldPaginate() {
@@ -201,10 +281,10 @@ class GitHubSearchManagerTest {
         }
 
         private fun getIssuesSearchResponseJsonForPageOne(): String =
-            Fixtures.fixture("github-search-issues-for-milestone-page-1.json")
+            fixture("github-search-issues-for-milestone-page-1.json")
 
         private fun getPullRequestSearchResponseJsonForPage(page: Int): String =
-            Fixtures.fixture("github-search-pull-requests-for-milestone-page-$page.json")
+            fixture("github-search-pull-requests-for-milestone-page-$page.json")
 
         @ClearBoxTest
         fun shouldCheckExpectedNumberOfIssues() {
@@ -222,6 +302,12 @@ class GitHubSearchManagerTest {
                         .isThrownBy { searchManager.checkExpectedNumberOfIssues(20, 19) }
                 }
             )
+        }
+
+        @Test
+        fun shouldCreateExpectedTitle_forDependencyUpdate() {
+            val update = DependencyUpdate("build(deps)", "org.kiwiproject:kiwi", "5.3.0", "5.4.0")
+            assertThat(update.title()).isEqualTo("build(deps): bump org.kiwiproject:kiwi from 5.3.0 to 5.4.0")
         }
     }
 
@@ -267,7 +353,7 @@ class GitHubSearchManagerTest {
         }
 
         private fun getCompareCommitsResponseJson() =
-            Fixtures.fixture("github-get-compare-commits.json")
+            fixture("github-get-compare-commits.json")
 
         @Nested
         inner class GitHubUserFromCommit {
@@ -443,7 +529,7 @@ class GitHubSearchManagerTest {
             // Because the findAnnotatedTag function makes a second request to the URL
             // it finds in the response, we need to tell it to use the URL of the mock server
             // instead of going to the actual URL.
-            val searchManagerSpy = spy<GitHubSearchManager>(searchManager)
+            val searchManagerSpy = spy(searchManager)
             doReturn("${repoConfig.apiUrl}$tagUrlPath")
                 .`when`(searchManagerSpy)
                 .getTagObjectUrl(anyMap())
@@ -486,12 +572,98 @@ class GitHubSearchManagerTest {
         }
 
         private fun getTagRefResponseJson() : String =
-            Fixtures.fixture("github-get-tag-ref-response.json")
+            fixture("github-get-tag-ref-response.json")
 
         private fun getTagRefWithInvalidTypeResponseJson() : String =
-            Fixtures.fixture("github-get-tag-ref-invalid-type-response.json")
+            fixture("github-get-tag-ref-invalid-type-response.json")
 
         private fun getTagObjectResponseJson() : String =
-            Fixtures.fixture("github-get-tag-object-response.json")
+            fixture("github-get-tag-object-response.json")
+    }
+
+    @Nested
+    inner class ParseUpdatesIfGrouped {
+
+        private val groupedTitle = "chore(deps): bump the prod-deps group with 3 updates"
+
+        private val twoUpdatesBody = """
+            Bumps the prod-deps group with 3 updates: [a:b](https://example.com/ab), [c:d](https://example.com/cd) and [e:f](https://example.com/ef).
+
+            Updates `a:b` from 1.0.0 to 1.1.0
+            Release notes
+
+            Updates `c:d` from 2.0.0 to 2.0.1
+            Release notes
+        """.trimIndent()
+
+        @Test
+        fun shouldReturnEmpty_whenUpdateCountDoesNotMatchTitle() {
+            assertThat(parseUpdatesIfGrouped(groupedTitle, 1569, twoUpdatesBody)).isEmpty()
+        }
+
+        @Test
+        fun shouldReturnEmpty_whenBodyIsNull() {
+            assertThat(parseUpdatesIfGrouped(groupedTitle, 1569, null)).isEmpty()
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["", "   ", "\n\t "])
+        fun shouldReturnEmpty_whenBodyIsBlank(body: String) {
+            assertThat(parseUpdatesIfGrouped(groupedTitle, 1569, body)).isEmpty()
+        }
+
+        @Test
+        fun shouldReturnEmpty_whenBodyHasNoParseableUpdates() {
+            val body = "Bumps the prod-deps group with 3 updates:\n\n| Package | From | To |\n| --- | --- | --- |"
+            assertThat(parseUpdatesIfGrouped(groupedTitle, 1569, body)).isEmpty()
+        }
+
+        @Test
+        fun shouldReturnUpdates_whenCountMatchesTitle() {
+            val title = "chore(deps): bump the prod-deps group with 2 updates"
+            assertThat(parseUpdatesIfGrouped(title, 1569, twoUpdatesBody))
+                .containsExactly(
+                    DependencyUpdate("chore(deps)", "a:b", "1.0.0", "1.1.0"),
+                    DependencyUpdate("chore(deps)", "c:d", "2.0.0", "2.0.1")
+                )
+        }
+
+        @Test
+        fun shouldReturnEmpty_whenTitleIsNotGrouped() {
+            val title = "chore(deps): bump a:b from 1.0.0 to 1.1.0"
+            assertThat(parseUpdatesIfGrouped(title, 1569, twoUpdatesBody)).isEmpty()
+        }
+
+        @Test
+        fun shouldReturnUpdates_whenItemHasBody() {
+            val title = "chore(deps): bump the prod-deps group with 2 updates"
+            val item = mapOf<String, Any>("body" to twoUpdatesBody)
+
+            assertThat(tryParseUpdatesIfGrouped(title, 1569, item)).hasSize(2)
+        }
+
+        @Test
+        fun shouldReturnEmpty_whenItemHasNoBody() {
+            assertThat(tryParseUpdatesIfGrouped(groupedTitle, 1569, emptyMap())).isEmpty()
+        }
+
+        @Test
+        fun shouldReturnEmpty_whenItemBodyIsNotAString() {
+            val item = mapOf<String, Any>("body" to 42)
+
+            assertThat(tryParseUpdatesIfGrouped(groupedTitle, 1569, item)).isEmpty()
+        }
+
+        @Test
+        fun shouldFallBackToEmpty_whenParsingThrows() {
+            // the count overflows Int, so toInt() throws NumberFormatException
+            val title = "chore(deps): bump the prod-deps group with 99999999999 updates"
+            val item = mapOf<String, Any>("body" to twoUpdatesBody)
+
+            assertThatCode { parseUpdatesIfGrouped(title, 1569, twoUpdatesBody) }
+                .isInstanceOf(NumberFormatException::class.java)
+
+            assertThat(tryParseUpdatesIfGrouped(title, 1569, item)).isEmpty()
+        }
     }
 }
