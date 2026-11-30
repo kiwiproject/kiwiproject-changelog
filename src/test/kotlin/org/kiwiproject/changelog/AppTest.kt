@@ -73,6 +73,7 @@ class AppTest {
             { assertThat(app.addVPrefixToRevisions).isNull() },
             { assertThat(app.hyperlinks).isNull() },
             { assertThat(app.addMilestoneLink).isNull() },
+            { assertThat(app.expandDependabotGroups).isNull() },
         )
     }
 
@@ -195,6 +196,7 @@ class AppTest {
                 "--add-v-prefix-to-revisions",
                 "--hyperlinks",
                 "--add-milestone-link",
+                "--expand-dependabot-groups",
                 "--summary",
                 "This is a cool summary of the release!"
             )
@@ -255,6 +257,7 @@ class AppTest {
         assertThat(app.addVPrefixToRevisions).isTrue()
         assertThat(app.hyperlinks).isTrue()
         assertThat(app.addMilestoneLink).isTrue()
+        assertThat(app.expandDependabotGroups).isTrue()
     }
 
     @ParameterizedTest
@@ -539,6 +542,24 @@ class AppTest {
         )
 
         assertThat(app.hyperlinks).isFalse()
+    }
+
+    @Test
+    fun shouldSetExpandDependabotGroupsToFalse_WhenNoExpandDependabotGroupsIsSpecified() {
+        val (_, app) = App.execute(
+            arrayOf(
+                "--debug-args",  // prevent execution
+                "--repository",
+                "kiwiproject/kiwi",
+                "--previous-rev",
+                "v0.11.0",
+                "--revision",
+                "v0.12.0",
+                "--no-expand-dependabot-groups"
+            )
+        )
+
+        assertThat(app.expandDependabotGroups).isFalse()
     }
 
     @Nested

@@ -214,6 +214,32 @@ class GitHubSearchManagerTest {
         }
 
         @Test
+        fun shouldNotExpandGroupedDependabotPullRequests_whenExpansionIsDisabled() {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(fixture("github-search-issues-for-milestone-dependabot-grouped.json"))
+                    .addJsonContentTypeHeader()
+                    .addGitHubRateLimitHeaders()
+            )
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(fixture("github-search-pull-requests-for-milestone-dependabot-grouped.json"))
+                    .addJsonContentTypeHeader()
+                    .addGitHubRateLimitHeaders()
+            )
+
+            val issues = searchManager.findIssuesByMilestone("3.3.6", expandDependabotGroups = false)
+
+            assertAll(
+                { assertThat(issues).hasSize(5) },
+                { assertThat(issues).allSatisfy { assertThat(it.dependencyUpdates).isEmpty() } }
+            )
+        }
+
+        @Test
         fun shouldPaginate() {
             // One "type:issue" request
             server.enqueue(

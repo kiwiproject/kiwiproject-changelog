@@ -19,5 +19,6 @@ data class ChangelogConfig(
     val outputFile: File? = null,
     val categoryConfig: CategoryConfig = CategoryConfig.empty(),
     val summary: String? = null,
-    val milestoneLink: String? = null
+    val milestoneLink: String? = null,
+    val expandDependabotGroups: Boolean = true
 )

@@ -26,6 +26,7 @@ import org.kiwiproject.changelog.github.IssueType
 import org.kiwiproject.changelog.junit.StdIoExtension
 import org.kiwiproject.test.junit.jupiter.ClearBoxTest
 import org.kiwiproject.test.util.Fixtures
+import org.mockito.Mockito.anyBoolean
 import org.mockito.Mockito.anyString
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
@@ -88,7 +89,7 @@ class ChangelogGeneratorTest {
                 repoConfig.previousRevision,
                 repoConfig.revision
             )
-            verify(searchManager).findIssuesByMilestone(repoConfig.milestone())
+            verify(searchManager).findIssuesByMilestone(repoConfig.milestone(), true)
             verifyNoMoreInteractions(searchManager)
             verifyNoInteractions(releaseManager)
         }
@@ -141,7 +142,7 @@ class ChangelogGeneratorTest {
                 repoConfig.previousRevision,
                 repoConfig.revision
             )
-            verify(searchManager).findIssuesByMilestone(repoConfig.milestone())
+            verify(searchManager).findIssuesByMilestone(repoConfig.milestone(), true)
             verifyNoMoreInteractions(searchManager)
             verifyNoInteractions(releaseManager)
         }
@@ -177,7 +178,35 @@ class ChangelogGeneratorTest {
                 repoConfig.revision
             )
             verify(searchManager).findAnnotatedTag(repoConfig.revision)
-            verify(searchManager).findIssuesByMilestone(repoConfig.milestone())
+            verify(searchManager).findIssuesByMilestone(repoConfig.milestone(), true)
+            verifyNoMoreInteractions(searchManager)
+            verifyNoInteractions(releaseManager)
+        }
+
+        @Test
+        fun shouldPassExpandDependabotGroupsSettingToSearchManager() {
+            val repoConfig = repoConfig()
+
+            val changelogConfig = ChangelogConfig(
+                categoryConfig = categoryConfig(),
+                expandDependabotGroups = false
+            )
+
+            val releaseManager = mock(GitHubReleaseManager::class.java)
+            val searchManager = mock(GitHubSearchManager::class.java)
+
+            val changelogGenerator = ChangelogGenerator(repoConfig, changelogConfig, releaseManager, searchManager)
+
+            mockFindUniqueAuthors(searchManager)
+            mockIssueSearch(searchManager, releaseDateTime())
+
+            changelogGenerator.generate()
+
+            verify(searchManager).findUniqueAuthorsInCommitsBetween(
+                repoConfig.previousRevision,
+                repoConfig.revision
+            )
+            verify(searchManager).findIssuesByMilestone(repoConfig.milestone(), false)
             verifyNoMoreInteractions(searchManager)
             verifyNoInteractions(releaseManager)
         }
@@ -249,7 +278,7 @@ class ChangelogGeneratorTest {
                 )
             )
 
-            `when`(searchManager.findIssuesByMilestone(anyString())).thenReturn(issues)
+            `when`(searchManager.findIssuesByMilestone(anyString(), anyBoolean())).thenReturn(issues)
 
             return issues
         }

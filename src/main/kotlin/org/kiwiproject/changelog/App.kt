@@ -251,6 +251,16 @@ class App : Runnable {
     )
     var addMilestoneLink: Boolean? = null
 
+    @Option(
+        names = ["--expand-dependabot-groups"],
+        negatable = true,
+        description = ["Whether to expand grouped Dependabot pull requests into the individual dependency updates",
+            "they contain (default: true).",
+            "Use --no-expand-dependabot-groups to list each grouped pull request as a single change, or to",
+            "override an expandDependabotGroups: true setting in the configuration file."]
+    )
+    var expandDependabotGroups: Boolean? = null
+
     // Summary options
 
     @Option(
@@ -341,13 +351,15 @@ class App : Runnable {
         val milestoneLink = resolveMilestoneLink(shouldAddMilestoneLink, repoConfig, milestoneManager)
 
         val useTagDate = useTagDateForRelease ?: externalConfig.useTagDateForRelease
+        val shouldExpandDependabotGroups = expandDependabotGroups ?: externalConfig.expandDependabotGroups
         val changeLogConfig = ChangelogConfig(
             useTagDateForRelease = useTagDate,
             outputType = outputType,
             outputFile = out,
             categoryConfig = categoryConfig,
             summary = resolveSummary(summary, summaryFile, spec),
-            milestoneLink = milestoneLink
+            milestoneLink = milestoneLink,
+            expandDependabotGroups = shouldExpandDependabotGroups
         )
 
         val releaseManager = GitHubReleaseManager(repoConfig, githubApi, mapper)
@@ -430,6 +442,7 @@ class App : Runnable {
         println("✔ addVPrefixToRevisions = $addVPrefixToRevisions")
         println("✔ hyperlinks = $hyperlinks")
         println("✔ addMilestoneLink = $addMilestoneLink")
+        println("✔ expandDependabotGroups = $expandDependabotGroups")
 
         // Debug options
         println("✔ debugArgs = $debugArgs")

@@ -71,7 +71,8 @@ class ExternalChangelogConfigTest {
             { assertThat(config.closeMilestone).isFalse() },
             { assertThat(config.hyperlinks).isFalse() },
             { assertThat(config.addMilestoneLink).isFalse() },
-            { assertThat(config.useTagDateForRelease).isFalse() }
+            { assertThat(config.useTagDateForRelease).isFalse() },
+            { assertThat(config.expandDependabotGroups).isTrue() }
         )
     }
 
@@ -149,6 +150,14 @@ class ExternalChangelogConfigTest {
     }
 
     @Test
+    fun shouldReadConfig_ThatDisablesExpandDependabotGroups() {
+        val yaml = Fixtures.fixture("kiwi-changelog-configs/kiwi-changelog-no-expand-dependabot-groups.yml")
+        val config = readConfig(yaml)
+
+        assertThat(config.expandDependabotGroups).isFalse()
+    }
+
+    @Test
     fun shouldReadEmptyConfig() {
         val yaml = Fixtures.fixture("kiwi-changelog-configs/empty-changelog.yml")
         val config = readConfig(yaml)
@@ -163,7 +172,8 @@ class ExternalChangelogConfigTest {
             { assertThat(config.closeMilestone).isFalse() },
             { assertThat(config.hyperlinks).isFalse() },
             { assertThat(config.addMilestoneLink).isFalse() },
-            { assertThat(config.useTagDateForRelease).isFalse() }
+            { assertThat(config.useTagDateForRelease).isFalse() },
+            { assertThat(config.expandDependabotGroups).isTrue() }
         )
     }
 
