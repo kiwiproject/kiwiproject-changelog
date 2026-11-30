@@ -11,22 +11,25 @@ install_dir="$HOME/kiwiproject-changelog-script"
 changelog_script_name='.generate-kiwi-changelog'
 uninstall=0
 interactive_user_confirm=1
+local_build=0
 
 
 # Functions
 function print_usage() {
-    echo "🛠  Usage: $0 -h -d -n -u -y"
+    echo "🛠  Usage: $0 -h -d -n -u -y -l"
     echo
     echo "  -h: print this help"
     echo "  -d: the installation directory (default: ${install_dir})"
     echo "  -n: the name of the script (default: ${changelog_script_name})"
     echo "  -u: uninstall the script and remove the installation directory"
     echo "  -y: if there are confirmation prompts, automatically confirm them"
+    echo "  -l: build and install the current working tree (unreleased) instead of the latest release;"
+    echo "      must be run from a clone of the repository, not piped from curl"
 }
 
 
 # Process arguments
-while getopts 'hn:d:uy' opt; do
+while getopts 'hn:d:uyl' opt; do
   case "$opt" in
     h)
       print_usage
@@ -49,12 +52,37 @@ while getopts 'hn:d:uy' opt; do
       interactive_user_confirm=0
       ;;
 
+    l)
+      local_build=1
+      ;;
+
     *)
       print_usage
       exit 1
       ;;
   esac
 done
+
+
+# Validate the local build option
+if [[ "$local_build" -eq 1 ]]; then
+  if [[ "$uninstall" -eq 1 ]]; then
+    echo "🛑  The -l option cannot be combined with -u (uninstall)."
+    exit 1
+  fi
+
+  # BASH_SOURCE[0] is empty when the script is piped to bash, e.g., using curl
+  if [[ ! -f "${BASH_SOURCE[0]:-}" ]]; then
+    echo "🛑  The -l option requires running the script from a clone of the repository (not piped from curl)."
+    exit 1
+  fi
+
+  repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  if [[ ! -f "$repo_dir/pom.xml" || ! -f "$repo_dir/etc/install/generate-kiwi-changelog.sh" ]]; then
+    echo "🛑  Expected to find the kiwiproject-changelog repository at ${repo_dir} but did not."
+    exit 1
+  fi
+fi
 
 
 # If we are uninstalling, confirm and then proceed, then exit
@@ -99,6 +127,9 @@ fi
 # Gather and report on configuration options
 echo "ℹ️️  Using installation directory: ${install_dir}"
 echo "ℹ️  Using script name: ${changelog_script_name}"
+if [[ "$local_build" -eq 1 ]]; then
+  echo "ℹ️  Installing from the local working tree: ${repo_dir}"
+fi
 
 
 # Start installation process
@@ -107,25 +138,32 @@ echo "ℹ️️  Installing kiwiproject-changelog generator"
 # Create the directory (it it already exists, nothing happens)
 mkdir -p "$install_dir"
 
-# Create a working directory to clone and build the JAR
-temp_dir=$(mktemp -d)
-echo "⚙️  Created temporary directory: $temp_dir"
-pushd "$temp_dir" > /dev/null || exit 1
+if [[ "$local_build" -eq 1 ]]; then
+  # Build the current working tree in place; no clone is needed
+  pushd "$repo_dir" > /dev/null || exit 1
+  version=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout)
+  echo "ℹ️️  Using local working tree, version: ${version}"
+else
+  # Create a working directory to clone and build the JAR
+  temp_dir=$(mktemp -d)
+  echo "⚙️  Created temporary directory: $temp_dir"
+  pushd "$temp_dir" > /dev/null || exit 1
 
-# Clone the repository
-echo "⚙️  Cloning latest kiwiproject-changelog"
-git clone -q https://github.com/kiwiproject/kiwiproject-changelog.git
-pushd kiwiproject-changelog > /dev/null || exit 1
+  # Clone the repository
+  echo "⚙️  Cloning latest kiwiproject-changelog"
+  git clone -q https://github.com/kiwiproject/kiwiproject-changelog.git
+  pushd kiwiproject-changelog > /dev/null || exit 1
 
-# Switch to the latest release version
-latest_tag=$(git for-each-ref --sort=-taggerdate --format '%(refname:strip=2)' refs/tags | head -1)
-echo "ℹ️️  Using latest release: ${latest_tag}"
-git switch --detach "${latest_tag}"
+  # Switch to the latest release version
+  latest_tag=$(git for-each-ref --sort=-taggerdate --format '%(refname:strip=2)' refs/tags | head -1)
+  echo "ℹ️️  Using latest release: ${latest_tag}"
+  git switch --detach "${latest_tag}"
+  version="${latest_tag:1}"
+fi
 
 # Build the executable JAR
 echo "⚙️  Building the shaded JAR (this may take a while...)"
 mvn -q package -DskipTests -Pshaded-jar
-version="${latest_tag:1}"
 jar_file="target/changelog-generator-${version}.jar"
 check_jar_file=$(ls "$jar_file")
 if [ "$jar_file" != "$check_jar_file" ]; then
@@ -146,12 +184,15 @@ cp "$jar_file" "${install_dir}/kiwi-changelog-generator.jar"
 echo "⚙️  Ensure changelog script is executable"
 chmod +x "$changelog_script_path"
 
-# Go back to where we started, then remove the temp dir
-popd > /dev/null || exit 1  # pop out of kiwiproject-changelog
-popd > /dev/null || exit 1  # pop out of the temporary directory
+# Go back to where we started, then remove the temp dir (if there is one)
+popd > /dev/null || exit 1  # pop out of kiwiproject-changelog (or the local repository)
 
-echo "⚙️  Removing temporary directory: ${temp_dir}"
-rm -rf "$temp_dir"
+if [[ "$local_build" -eq 0 ]]; then
+  popd > /dev/null || exit 1  # pop out of the temporary directory
+
+  echo "⚙️  Removing temporary directory: ${temp_dir}"
+  rm -rf "$temp_dir"
+fi
 
 # Print some notes about the installation
 echo "🍻 Installation complete."
