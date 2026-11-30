@@ -261,7 +261,7 @@ because it takes arguments). Use the name of your installed script if you change
 
 ```bash
 kiwi-changelog-preview() {
-  # Usage: kiwi-changelog-preview <org/repo> <previous-release-tag> <milestone> [more options]
+  [ $# -ge 3 ] || { echo "Usage: kiwi-changelog-preview <org/repo> <previous-release-tag> <milestone> [options]" >&2; return 1; }
   local repo="$1" previous_tag="$2" milestone="$3"
   shift 3
   .generate-kiwi-changelog \
