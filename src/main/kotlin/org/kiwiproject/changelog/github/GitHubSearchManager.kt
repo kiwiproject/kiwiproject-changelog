@@ -21,7 +21,14 @@ class GitHubSearchManager(
     private val mapper: ObjectMapper
 ) {
 
-    fun findIssuesByMilestone(milestoneTitle: String): List<GitHubIssue> {
+    /**
+     * Find the issues and pull requests in the given milestone.
+     *
+     * @param milestoneTitle the milestone title
+     * @param expandDependabotGroups whether to find the individual dependency updates in grouped Dependabot
+     * pull requests (default: true)
+     */
+    fun findIssuesByMilestone(milestoneTitle: String, expandDependabotGroups: Boolean = true): List<GitHubIssue> {
         val allIssuesAndPulls = mutableListOf<GitHubIssue>()
         val totalCount = AtomicInteger()
 
@@ -35,8 +42,8 @@ class GitHubSearchManager(
         //
         // ref: https://docs.github.com/en/rest/search/search?apiVersion=2022-11-28#search-issues-and-pull-requests
 
-        accumulateByType(IssueType.ISSUE, milestoneTitle, allIssuesAndPulls, totalCount)
-        accumulateByType(IssueType.PULL_REQUEST, milestoneTitle, allIssuesAndPulls, totalCount)
+        accumulateByType(IssueType.ISSUE, milestoneTitle, expandDependabotGroups, allIssuesAndPulls, totalCount)
+        accumulateByType(IssueType.PULL_REQUEST, milestoneTitle, expandDependabotGroups, allIssuesAndPulls, totalCount)
 
         checkExpectedNumberOfIssues(allIssuesAndPulls.size, totalCount.get())
 
@@ -46,6 +53,7 @@ class GitHubSearchManager(
     private fun accumulateByType(
         type: IssueType,
         milestoneTitle: String,
+        expandDependabotGroups: Boolean,
         allIssues: MutableList<GitHubIssue>,
         totalCount: AtomicInteger
     ) {
@@ -74,7 +82,8 @@ class GitHubSearchManager(
                 val user = GitHubUser(login, login, userHtmlUrl)
 
                 val dependencyUpdates = when (type) {
-                    IssueType.PULL_REQUEST -> tryParseUpdatesIfGrouped(title, number, item)
+                    IssueType.PULL_REQUEST ->
+                        if (expandDependabotGroups) tryParseUpdatesIfGrouped(title, number, item) else emptyList()
                     IssueType.ISSUE -> emptyList()
                 }
 

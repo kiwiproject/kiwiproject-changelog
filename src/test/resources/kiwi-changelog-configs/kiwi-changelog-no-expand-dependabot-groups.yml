@@ -1,0 +1,14 @@
+---
+
+expandDependabotGroups: false
+
+categories:
+
+  - name: Improvements
+    labels:
+      - "new feature"
+      - "enhancement"
+
+  - name: "Dependency Updates"
+    labels:
+      - dependencies

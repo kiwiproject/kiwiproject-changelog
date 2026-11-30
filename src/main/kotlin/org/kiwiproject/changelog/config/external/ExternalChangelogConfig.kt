@@ -12,7 +12,8 @@ data class ExternalChangelogConfig(
     val closeMilestone: Boolean = false,
     val hyperlinks: Boolean = false,
     val addMilestoneLink: Boolean = false,
-    val useTagDateForRelease: Boolean = false
+    val useTagDateForRelease: Boolean = false,
+    val expandDependabotGroups: Boolean = true
 ) {
 
     fun labelCategoryMap(): Map<String, String> {

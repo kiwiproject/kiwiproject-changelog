@@ -403,7 +403,36 @@ When false or unspecified, the current UTC date and time are used.
 
 Setting this to `true` is equivalent to specifying `--use-tag-date-for-release` on the
 command line.
-           
+
+### Expanding grouped Dependabot pull requests
+
+Dependabot can [group](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#groups)
+several dependency updates into one pull request, with a title such as
+`chore(deps): bump the prod-deps group with 3 updates`. By default, the changelog generator
+expands each grouped pull request into one change per dependency update, using the same format
+as a Dependabot pull request for a single dependency. Each change links to the original
+grouped pull request. For example:
+
+```
+chore(deps): bump org.checkerframework:checker-qual from 4.3.0 to 4.3.1 (#1569)
+chore(deps): bump org.hibernate.orm:hibernate-core from 6.6.58.Final to 6.6.59.Final (#1569)
+chore(deps): bump com.fasterxml.jackson:jackson-bom from 2.22.3 to 2.22.4 (#1569)
+```
+
+The individual updates are read from the pull request description. If they cannot be determined,
+or the number found does not match the number in the pull request title, the original grouped
+pull request is used instead. Expanding never causes changelog generation to fail.
+
+You can turn this off using the `expandDependabotGroups` option in the external configuration file:
+
+```yaml
+expandDependabotGroups: false
+```
+
+When true or unspecified, grouped pull requests are expanded. Setting this to `false` is equivalent
+to specifying `--no-expand-dependabot-groups` on the command line. You can override an
+`expandDependabotGroups: false` setting for a specific run using `--expand-dependabot-groups`.
+
 ### Additional configuration examples
 
 Here is another [sample](sample-kiwi-changelog.yml) changelog configuration. This is the one
