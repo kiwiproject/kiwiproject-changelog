@@ -385,6 +385,23 @@ on every run. You can still suppress it for a specific run using `--no-close-mil
 
 Setting this to `true` is equivalent to always specifying `--close-milestone` on the command line.
 
+### Adding a link to the milestone
+
+You can append a link to the milestone's closed issues and pull requests at the end of the generated
+changelog, in the form `See associated milestone: <milestone URL>?closed=1`. This is disabled by default.
+
+To enable, set the following in the external configuration file:
+
+```yaml
+addMilestoneLink: true
+```
+
+The milestone must be open when the changelog is generated, so that it can be found. If it cannot be found,
+a warning is printed and the link is not added; the changelog is still generated.
+
+Setting this to `true` is equivalent to specifying `--add-milestone-link` on the command line.
+You can override an `addMilestoneLink: true` setting for a specific run using `--no-add-milestone-link`.
+
 ### Clickable URLs in terminal output
 
 When running in a terminal that supports [OSC 8 hyperlinks](https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda)

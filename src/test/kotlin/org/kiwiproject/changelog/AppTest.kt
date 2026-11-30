@@ -545,6 +545,24 @@ class AppTest {
     }
 
     @Test
+    fun shouldSetAddMilestoneLinkToFalse_WhenNoAddMilestoneLinkIsSpecified() {
+        val (_, app) = App.execute(
+            arrayOf(
+                "--debug-args",  // prevent execution
+                "--repository",
+                "kiwiproject/kiwi",
+                "--previous-rev",
+                "v0.11.0",
+                "--revision",
+                "v0.12.0",
+                "--no-add-milestone-link"
+            )
+        )
+
+        assertThat(app.addMilestoneLink).isFalse()
+    }
+
+    @Test
     fun shouldSetExpandDependabotGroupsToFalse_WhenNoExpandDependabotGroupsIsSpecified() {
         val (_, app) = App.execute(
             arrayOf(
