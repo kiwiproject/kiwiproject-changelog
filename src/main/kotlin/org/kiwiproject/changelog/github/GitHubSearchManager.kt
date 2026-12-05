@@ -292,5 +292,6 @@ private fun parseUpdates(prBody: String, prefix: String): List<DependencyUpdate>
     UPDATES_REGEX.findAll(prBody)
         .map { it.destructured }
         .map { (ga, from, to) -> DependencyUpdate(prefix, ga, from, to) }
+        .distinct() // Dependabot repeats a line when one version property drives several declarations
         .toList()
 

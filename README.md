@@ -501,7 +501,8 @@ chore(deps): bump com.fasterxml.jackson:jackson-bom from 2.22.3 to 2.22.4 (#1569
 
 The individual updates are read from the pull request description. If they cannot be determined,
 or the number found does not match the number in the pull request title, the original grouped
-pull request is used instead. Expanding never causes changelog generation to fail.
+pull request is used instead. Identical updates that Dependabot repeats in the description
+are counted once. Expanding never causes changelog generation to fail.
 
 You can turn this off using the `expandDependabotGroups` option in the external configuration file:
 

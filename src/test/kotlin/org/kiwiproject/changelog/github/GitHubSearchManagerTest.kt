@@ -655,6 +655,33 @@ class GitHubSearchManagerTest {
         }
 
         @Test
+        fun shouldIgnoreDuplicateUpdateLines() {
+            val title = "chore(deps): bump the prod-deps group with 2 updates"
+            val body = """
+                Updates `a:b` from 1.0.0 to 1.1.0
+                Updates `c:d` from 2.0.0 to 2.0.1
+                Updates `c:d` from 2.0.0 to 2.0.1
+            """.trimIndent()
+
+            assertThat(parseUpdatesIfGrouped(title, 1577, body))
+                .containsExactly(
+                    DependencyUpdate("chore(deps)", "a:b", "1.0.0", "1.1.0"),
+                    DependencyUpdate("chore(deps)", "c:d", "2.0.0", "2.0.1")
+                )
+        }
+
+        @Test
+        fun shouldNotCollapseSameDependencyWithDifferentVersions() {
+            val title = "chore(deps): bump the prod-deps group with 2 updates"
+            val body = """
+                Updates `a:b` from 1.0.0 to 1.1.0
+                Updates `a:b` from 2.0.0 to 2.1.0
+            """.trimIndent()
+
+            assertThat(parseUpdatesIfGrouped(title, 1577, body)).hasSize(2)
+        }
+
+        @Test
         fun shouldReturnEmpty_whenTitleIsNotGrouped() {
             val title = "chore(deps): bump a:b from 1.0.0 to 1.1.0"
             assertThat(parseUpdatesIfGrouped(title, 1569, twoUpdatesBody)).isEmpty()
