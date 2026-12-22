@@ -504,6 +504,11 @@ or the number found does not match the number in the pull request title, the ori
 pull request is used instead. Identical updates that Dependabot repeats in the description
 are counted once. Expanding never causes changelog generation to fail.
 
+Dependabot truncates pull request descriptions that exceed GitHub's limit of 65,535 characters,
+which can happen for large groups with long release notes. When that happens, some of the
+individual updates are missing from the description, so the count does not match and the
+original grouped pull request is used instead.
+
 You can turn this off using the `expandDependabotGroups` option in the external configuration file:
 
 ```yaml
